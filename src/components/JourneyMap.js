@@ -9,12 +9,18 @@ export class JourneyMap {
         this.svgNS = "http://www.w3.org/2000/svg";
         this.currentIndex = 0;
         this.isPlaying = false;
-        this.progress = 0;
+        this.progress = 0; // Current visual progress (0 to 1)
+        this.targetProgress = 0; // Target progress for tweening
         this.animationId = null;
-        this.speed = 0.001; // Slower speed
-        this.dwellTime = 5000; // 5 seconds
+        this.speed = 0.0005; // Base speed for autoplay
+        this.dwellTime = 3000; // 3 seconds dwell
         this.isDwelling = false;
         this.lastDwellIndex = -1;
+
+        // Metadata for path segments
+        this.segmentLengths = [];
+        this.stopProgressMap = []; // Cumulative progress [0, 0.2, 0.45, ...]
+        this.totalPathLength = 0;
 
         this.init();
     }
@@ -22,10 +28,13 @@ export class JourneyMap {
     init() {
         this.renderLayout();
         this.renderMapPaths();
-        this.drawPath();
-        this.drawDots();
+        this.drawPath(); // This now also calculates segment metrics
+        this.drawDots(); // This relies on metrics
         this.updateCard(0);
         this.setupEventListeners();
+
+        // Start animation loop for smooth tweening
+        this.animationLoop();
     }
 
     renderLayout() {
@@ -99,8 +108,6 @@ export class JourneyMap {
              </button>
           </div>
         </div>
-        
-        <!-- Decoration: Pacific Ocean Label removed -->
       </div>
     `;
 
@@ -127,27 +134,18 @@ export class JourneyMap {
     renderMapPaths() {
         // Render Korea
         const koreaGroup = this.container.querySelector('#map-korea');
-        // Korea SVG is 1000x1000.  We want it around x=10-30, y=20-40.
-        // Let's scale by 0.015 => 15x15 units.
-        // Translate to (15, 20).
         koreaGroup.setAttribute('transform', 'translate(10, 20) scale(0.015)');
 
         koreaMapData.forEach(path => {
             const pathEl = document.createElementNS(this.svgNS, 'path');
             pathEl.setAttribute('d', path.d);
             pathEl.setAttribute('stroke', 'none');
-            // Use theme colors
             pathEl.setAttribute('fill', 'currentColor');
-            // pathEl.setAttribute('vector-effect', 'non-scaling-stroke');
-            if (path.name) pathEl.setAttribute('title', path.name);
             koreaGroup.appendChild(pathEl);
         });
 
         // Render USA
         const usaGroup = this.container.querySelector('#map-usa');
-        // USA SVG is 1000x589. We want it around x=60-90, y=5-45.
-        // Scale by 0.035 => 35 units wide.
-        // Translate to (60, 10).
         usaGroup.setAttribute('transform', 'translate(60, 10) scale(0.035)');
 
         usaMapData.forEach(path => {
@@ -155,47 +153,70 @@ export class JourneyMap {
             pathEl.setAttribute('d', path.d);
             pathEl.setAttribute('stroke', 'none');
             pathEl.setAttribute('fill', 'currentColor');
-            if (path.name) pathEl.setAttribute('title', path.name);
             usaGroup.appendChild(pathEl);
         });
     }
 
     drawPath() {
-        // Generate curved path string from coordinates
-        let d = `M ${journeyData[0].coordinates.x} ${journeyData[0].coordinates.y}`;
+        let fullD = `M ${journeyData[0].coordinates.x} ${journeyData[0].coordinates.y}`;
+
+        // We will build the path segment by segment to calculate lengths
+        const tempPath = document.createElementNS(this.svgNS, 'path');
+        this.segmentLengths = [];
+        this.stopProgressMap = [0];
+        let runningLength = 0;
 
         for (let i = 1; i < journeyData.length; i++) {
             const prev = journeyData[i - 1].coordinates;
             const curr = journeyData[i].coordinates;
 
-            // Calculate control point for curve (simple quadratic curve logic to make it "arc" over the ocean)
-            // Calculate control point for curve (Geodesic style - higher arc)
-
-            const midX = (prev.x + curr.x) / 2;
-            const midY = (prev.y + curr.y) / 2;
-
-            // Arc factor - significantly higher for "Flight Path" look
             const dist = Math.hypot(curr.x - prev.x, curr.y - prev.y);
-            // Inverse arc based on distance (longer distance = higher arc)
-            // Controls point Y should be above the line.
-            const arcY = Math.min(prev.y, curr.y) - (dist * 0.5);
 
-            d += ` Q ${midX} ${arcY} ${curr.coordinates ? curr.coordinates.x : curr.x} ${curr.coordinates ? curr.coordinates.y : curr.y}`;
+            // Calculate Control Point
+            const midX = (prev.x + curr.x) / 2;
+
+            // Adjust Arc Height
+            // Cap the arch height to prevent going off screen
+            const arcFactor = Math.min(dist * 0.5, 15);
+            // Standard arc is "above" the line, so minus Y
+            const arcY = Math.min(prev.y, curr.y) - arcFactor;
+
+            // Ensure arc doesn't go too high (viewBox 0 is top)
+            const safeArcY = Math.max(arcY, 2);
+
+            // Append to Full Path String
+            const segmentCmd = ` Q ${midX} ${safeArcY} ${curr.x} ${curr.y}`;
+            fullD += segmentCmd;
+
+            // Measure Segment Length
+            // To do this accurately, we create a temporary path M(prev)...Q...
+            tempPath.setAttribute('d', `M ${prev.x} ${prev.y} ${segmentCmd}`);
+            const segLen = tempPath.getTotalLength();
+            this.segmentLengths.push(segLen);
+
+            runningLength += segLen;
+            this.stopProgressMap.push(runningLength);
         }
 
-        this.pathElement.setAttribute('d', d);
-        this.activePathElement.setAttribute('d', d);
+        // Store total length
+        this.totalPathLength = runningLength;
 
-        // Style adjustments for flight path
+        // Normalize stopProgressMap to 0-1
+        this.stopProgressMap = this.stopProgressMap.map(l => l / this.totalPathLength);
+
+        // Apply path data
+        this.pathElement.setAttribute('d', fullD);
+        this.activePathElement.setAttribute('d', fullD);
+
+        // Style adjustments
         this.pathElement.setAttribute('stroke-dasharray', '2 2');
-        this.pathElement.setAttribute('class', 'opacity-20');
-        this.pathLength = this.pathElement.getTotalLength();
-        this.activePathElement.style.strokeDasharray = this.pathLength;
-        this.activePathElement.style.strokeDashoffset = this.pathLength;
+        this.activePathElement.style.strokeDasharray = this.totalPathLength;
+        this.activePathElement.style.strokeDashoffset = this.totalPathLength; // Start hidden
     }
 
     drawDots() {
         const group = this.container.querySelector('#locations');
+        group.innerHTML = ''; // Clear existing
 
         journeyData.forEach((stop, index) => {
             const dot = document.createElementNS(this.svgNS, 'circle');
@@ -203,17 +224,14 @@ export class JourneyMap {
             dot.setAttribute('cy', stop.coordinates.y);
             dot.setAttribute('r', '1.5');
             dot.setAttribute('class', 'location-dot cursor-pointer transition-all duration-300 hover:r-2');
-            dot.setAttribute('fill', index === 0 ? '#61afef' : '#5c6370'); // Active color for start
+            dot.setAttribute('fill', index === 0 ? '#61afef' : '#5c6370');
             dot.setAttribute('data-index', index);
 
-            // Add click handler to jump
             dot.addEventListener('click', () => {
                 this.jumpTo(index);
             });
 
             group.appendChild(dot);
-
-            // Optional: Add label for major cities? Staying minimal for now as per "not too wordy"
         });
     }
 
@@ -222,9 +240,7 @@ export class JourneyMap {
         this.container.querySelector('#btn-prev').addEventListener('click', () => this.step(-1));
         this.container.querySelector('#btn-next').addEventListener('click', () => this.step(1));
 
-        // Keyboard nav
         document.addEventListener('keydown', (e) => {
-            // Only if element is in view to prevent hijacking global scroll too aggressively
             const rect = this.container.getBoundingClientRect();
             const isInView = (rect.top >= 0 && rect.bottom <= window.innerHeight);
 
@@ -235,14 +251,100 @@ export class JourneyMap {
         });
     }
 
+    animationLoop() {
+        // Main render loop
+        const animate = () => {
+            // Smooth Tweening logic
+            if (!this.isPlaying) {
+                // If not playing, we smoothly interpolate 'progress' to 'targetProgress'
+                const diff = this.targetProgress - this.progress;
+                if (Math.abs(diff) > 0.0001) {
+                    this.progress += diff * 0.1; // Ease factor
+                    this.renderProgress();
+                } else {
+                    this.progress = this.targetProgress;
+                    this.renderProgress();
+                }
+            } else {
+                // Playing logic
+                if (!this.isDwelling) {
+                    this.progress += this.speed;
+                    this.targetProgress = this.progress; // Sync target
+
+                    if (this.progress >= 1) {
+                        this.progress = 1;
+                        this.targetProgress = 1;
+                        this.pause(true); // Finished
+                    }
+
+                    this.renderProgress();
+
+                    // Check for stops
+                    // Find if we just crossed a stop threshold
+                    for (let i = 1; i < this.stopProgressMap.length; i++) {
+                        const stopP = this.stopProgressMap[i];
+                        // If we are very close to a stop (within speed) AND we haven't dwelled there yet
+                        // We use a small range logic
+                        if (this.progress >= stopP && this.lastDwellIndex < i) {
+                            // Snap to stop
+                            this.progress = stopP;
+                            this.targetProgress = stopP;
+                            this.renderProgress();
+
+                            this.currentIndex = i;
+                            this.updateCard(i);
+                            this.lastDwellIndex = i;
+
+                            this.isDwelling = true;
+                            setTimeout(() => {
+                                this.isDwelling = false;
+                                // If we are still playing, we continue (the loop will pick it up next frame)
+                                // If user paused during dwell, we stay.
+                            }, this.dwellTime);
+                            break; // Handled one stop per frame
+                        }
+                    }
+                }
+            }
+
+            requestAnimationFrame(animate);
+        };
+        requestAnimationFrame(animate);
+    }
+
+    renderProgress() {
+        // Safe clamp
+        const safeProgress = Math.min(Math.max(this.progress, 0), 1);
+
+        const drawLength = this.totalPathLength * safeProgress;
+        this.activePathElement.style.strokeDashoffset = this.totalPathLength - drawLength;
+
+        // Move token
+        if (drawLength > 0 && drawLength < this.totalPathLength) {
+            const point = this.pathElement.getPointAtLength(drawLength);
+            this.playerToken.setAttribute('transform', `translate(${point.x}, ${point.y})`);
+            this.playerToken.style.display = 'block';
+        } else if (drawLength <= 0) {
+            // Start point
+            const start = journeyData[0].coordinates;
+            this.playerToken.setAttribute('transform', `translate(${start.x}, ${start.y})`);
+            this.playerToken.style.display = 'block';
+        } else {
+            // End point
+            const end = journeyData[journeyData.length - 1].coordinates;
+            this.playerToken.setAttribute('transform', `translate(${end.x}, ${end.y})`);
+            this.playerToken.style.display = 'block';
+        }
+    }
+
     updateCard(index) {
         const data = journeyData[index];
+        // Don't update if already correct (optional optimization)
 
         // Fade out
         this.card.classList.add('opacity-0', 'translate-y-4');
 
         setTimeout(() => {
-            // Update content
             this.ui.year.textContent = data.year;
             this.ui.title.textContent = data.title;
             this.ui.company.textContent = data.company;
@@ -272,11 +374,12 @@ export class JourneyMap {
             this.pause();
         } else {
             // If finished, reset
-            if (this.progress >= 1) {
+            if (this.progress >= 0.999) {
                 this.progress = 0;
+                this.targetProgress = 0;
                 this.currentIndex = 0;
                 this.updateCard(0);
-                this.lastDwellIndex = -1; // Reset dwell index
+                this.lastDwellIndex = 0; // Don't dwell on start immediately if we want
             }
             this.play();
         }
@@ -288,61 +391,14 @@ export class JourneyMap {
         this.ui.iconReplay.classList.add('hidden');
         this.ui.iconPause.classList.remove('hidden');
 
-        this.playerToken.style.display = 'block';
-
-        const animate = () => {
-            if (!this.isPlaying) return;
-
-            if (this.isDwelling) {
-                this.animationId = requestAnimationFrame(animate);
-                return;
-            }
-
-            this.progress += this.speed;
-
-            if (this.progress >= 1) {
-                this.progress = 1;
-                this.pause(true); // Finished
-                return;
-            }
-
-            this.renderProgress();
-
-            // Check alignment with stops
-            const totalSegments = journeyData.length - 1;
-            const segmentProgress = 1 / totalSegments;
-
-            // Calculate which stop we are currently at or approaching
-            // Using a threshold logic: if we are close to a stop index, snap to it.
-            // Adding a small buffer (0.05) permits the snap to happen just as we arrive/pass the threshold.
-            const currentStep = Math.floor(this.progress / segmentProgress + 0.05);
-
-            if (currentStep !== this.lastDwellIndex && currentStep < journeyData.length) {
-                // We entered a new stop zone.
-                this.currentIndex = currentStep;
-                this.updateCard(this.currentIndex);
-                this.lastDwellIndex = currentStep;
-
-                // SNAP VISUALS: Force progress to the exact dot position
-                this.progress = this.currentIndex * segmentProgress;
-                this.renderProgress();
-
-                // Trigger Dwell
-                this.isDwelling = true;
-                setTimeout(() => {
-                    this.isDwelling = false;
-                }, this.dwellTime);
-            }
-
-            this.animationId = requestAnimationFrame(animate);
-        };
-
-        this.animationId = requestAnimationFrame(animate);
+        // Ensure starting dwell doesn't block immediately if we are at 0
+        if (this.progress === 0) {
+            this.lastDwellIndex = 0;
+        }
     }
 
     pause(finished = false) {
         this.isPlaying = false;
-        cancelAnimationFrame(this.animationId);
 
         this.ui.iconPause.classList.add('hidden');
         if (finished) {
@@ -354,21 +410,12 @@ export class JourneyMap {
         }
     }
 
-    renderProgress() {
-        // Draw active path stroke
-        const drawLength = this.pathLength * this.progress;
-        this.activePathElement.style.strokeDashoffset = this.pathLength - drawLength;
-
-        // Move token
-        const point = this.pathElement.getPointAtLength(drawLength);
-        this.playerToken.setAttribute('transform', `translate(${point.x}, ${point.y})`);
-    }
-
     step(dir) {
-        // Stop autoplay if stepping manually
+        // Pause if playing
         if (this.isPlaying) this.pause();
 
         const nextIndex = Math.min(Math.max(this.currentIndex + dir, 0), journeyData.length - 1);
+
         if (nextIndex !== this.currentIndex) {
             this.jumpTo(nextIndex);
         }
@@ -378,12 +425,12 @@ export class JourneyMap {
         this.currentIndex = index;
         this.updateCard(index);
 
-        // Calculate progress for this index
-        // Approximate based on segment index
-        this.progress = index / (journeyData.length - 1);
+        // This is where we tween to
+        // If we are jumping, we update targetProgress.
+        // The animation loop handles the smoothing.
+        this.targetProgress = this.stopProgressMap[index];
 
-        // Snap visuals
-        this.renderProgress();
-        this.playerToken.style.display = 'block';
+        // If we jump backwards, we might want to reset visited states?
+        // The dot coloring in updateCard handles visited states.
     }
 }
