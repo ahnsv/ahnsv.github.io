@@ -311,28 +311,21 @@ export class JourneyMap {
             // Check alignment with stops
             const totalSegments = journeyData.length - 1;
             const segmentProgress = 1 / totalSegments;
-            // Check if we are "close enough" to a stop to snap/dwell
-            // We want to stop exactly AT the dot.
-            // Current index should match floor(progress * segments)
 
-            // Exact dwell logic:
-            // Calculate current "step" index
-            // If we just crossed a threshold for a NEW index, trigger dwell.
-
-            const currentStep = Math.floor(this.progress / segmentProgress + 0.05); // slightly generous floor
+            // Calculate which stop we are currently at or approaching
+            // Using a threshold logic: if we are close to a stop index, snap to it.
+            // Adding a small buffer (0.05) permits the snap to happen just as we arrive/pass the threshold.
+            const currentStep = Math.floor(this.progress / segmentProgress + 0.05);
 
             if (currentStep !== this.lastDwellIndex && currentStep < journeyData.length) {
-                // We entered a new zone.
-                // Check if we are actually close to the center of the dot? 
-                // Simplified: Just trigger when index changes and dwell.
-
-                // To be precise: pause exactly at the "start" of the segment? 
-                // The logic: milestones are at 0, 0.2, 0.4... (if equal dist).
-                // Let's just pause when we update the card.
-
+                // We entered a new stop zone.
                 this.currentIndex = currentStep;
                 this.updateCard(this.currentIndex);
                 this.lastDwellIndex = currentStep;
+
+                // SNAP VISUALS: Force progress to the exact dot position
+                this.progress = this.currentIndex * segmentProgress;
+                this.renderProgress();
 
                 // Trigger Dwell
                 this.isDwelling = true;

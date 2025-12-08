@@ -30,37 +30,54 @@
     <main class="snap-container" id="main-container">
 
         <!-- Home Section -->
-        <section id="home" class="section bg-atom-darker moon-glow">
+        <section id="home" class="section moon-glow relative overflow-hidden">
+            <!-- Video Background -->
+            <video autoplay loop muted playsinline class="absolute top-0 left-0 w-full h-full object-cover z-0">
+                <source src="/assets/hero.mp4" type="video/mp4">
+            </video>
+
+            <!-- Overlay -->
+            <div class="absolute top-0 left-0 w-full h-full bg-black/50 z-0 pointer-events-none"></div>
+
             <!-- Moon Visual -->
             <div
-                class="absolute top-[15%] left-1/2 -translate-x-1/2 w-32 h-32 md:w-48 md:h-48 rounded-full bg-white blur-[2px] shadow-[0_0_100px_rgba(255,255,255,0.3)] animate-float opacity-90 z-0">
+                class="absolute top-[15%] left-1/2 -translate-x-1/2 w-32 h-32 md:w-48 md:h-48 rounded-full bg-white blur-[2px] shadow-[0_0_100px_rgba(255,255,255,0.3)] opacity-90 z-0 mix-blend-overlay">
             </div>
 
             <div class="max-w-5xl w-full text-center space-y-8 opacity-0 animate-on-scroll z-10 relative mt-20">
 
                 <!-- Badge -->
-                <div class="flex justify-center animate-fade-in" style="animation-delay: 0.2s">
+                <div class="flex justify-center animate-fade-in">
                     <span
-                        class="glass px-4 py-1.5 rounded-full text-xs font-medium text-atom-fg border-atom-gray/20 flex items-center gap-2">
+                        class="glass px-4 py-1.5 rounded-full text-xs font-medium text-white border-white/20 flex items-center gap-2">
                         <span class="w-2 h-2 rounded-full bg-atom-green animate-pulse"></span>
                         Open to new opportunities
                     </span>
                 </div>
 
-                <h1 class="text-6xl md:text-8xl font-bold tracking-tight text-white mb-4 animate-slide-up leading-tight"
+                <h1 class="text-6xl md:text-8xl font-bold tracking-tight text-white mb-4 leading-tight"
                     style="animation-delay: 0.4s">
                     Connecting <span class="text-gradient">Data.</span>
                 </h1>
 
-                <h2 class="text-lg md:text-xl text-left text-atom-fg/80 max-w-2xl mx-auto animate-slide-up leading-relaxed"
+                <h2 class="text-lg md:text-xl text-atom-fg/80 max-w-2xl mx-auto leading-relaxed"
                     style="animation-delay: 0.6s">
                     Senior Software Engineer specializing in scalable data platforms and AI infrastructure.
                     <br class="hidden md:block" />
                     Bridging the gap between complex systems and user experience.
                 </h2>
 
-                <div class="pt-8 flex flex-col md:flex-row justify-center gap-4 animate-fade-in"
-                    style="animation-delay: 0.8s">
+                <div class="flex justify-center animate-fade-in">
+                    <!-- Social Icons -->
+                    <a href="https://github.com/ahnsv" target="_blank" class="social-icon w-12 h-12">
+                        <i data-lucide="github"></i>
+                    </a>
+                    <a href="https://linkedin.com/in/humphrey-ahn" target="_blank" class="social-icon w-12 h-12">
+                        <i data-lucide="linkedin"></i>
+                    </a>
+                </div>
+
+                <div class="pt-4 flex flex-col md:flex-row justify-center gap-4 animate-fade-in">
                     <a href="#projects" class="btn-primary">
                         View Work
                     </a>
@@ -178,11 +195,11 @@
                     </a>
                     <a href="https://linkedin.com/in/humphrey-ahn"
                         class="px-8 py-4 rounded-full glass text-white font-bold hover:bg-white/10 transition-colors">
-                        LinkedIn
+                        <i data-lucide="linkedin"></i>
                     </a>
                     <a href="https://github.com/ahnsv"
                         class="px-8 py-4 rounded-full glass text-white font-bold hover:bg-white/10 transition-colors">
-                        GitHub
+                        <i data-lucide="github"></i>
                     </a>
                 </div>
             </div>
@@ -194,6 +211,12 @@
     </main>
 
     <script type="module" src="/src/main.js"></script>
+    <script type="module">
+        import { createIcons, icons } from 'lucide';
+
+        // Caution, this will import all the icons and bundle them.
+        createIcons({ icons });
+    </script>
 </body>
 
 </html>

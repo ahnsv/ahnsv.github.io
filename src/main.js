@@ -35,7 +35,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // CSS Scroll Snap handles the heavy lifting, but we can enhance it
     // mapping keys to scroll
     const mainContainer = document.getElementById('main-container');
-    const sectionIds = ['home', 'about', 'story', 'projects', 'contact'];
+    const sectionIds = ['home', 'about', 'journey', 'projects', 'contact'];
     let currentSectionIndex = 0;
 
     // Simple throttler to prevent rapid firing
@@ -78,11 +78,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 // Update Header Nav Links
                 navLinks.forEach(link => {
+                    // Reset to default state
                     link.classList.remove('text-atom-blue');
-                    link.classList.add('text-atom-fg');
+                    link.classList.add('text-atom-fg/80');
+
                     if (link.getAttribute('href') === `#${id}`) {
+                        // Set active state
                         link.classList.add('text-atom-blue');
-                        link.classList.remove('text-atom-fg');
+                        link.classList.remove('text-atom-fg/80');
                     }
                 });
             }
