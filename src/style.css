@@ -1,0 +1,57 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,100..900;1,100..900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    @apply text-atom-fg bg-atom-bg;
+  }
+  
+  body {
+    @apply overflow-hidden; /* For custom scroll handling if needed, or just let main handle it */
+  }
+
+  /* Custom Scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-atom-darker;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-atom-gray rounded-full hover:bg-atom-blue;
+  }
+}
+
+@layer utilities {
+  .glass {
+    @apply bg-atom-darker/40 backdrop-blur-xl border border-white/10 shadow-lg shadow-black/20;
+  }
+
+  .moon-glow {
+    background: radial-gradient(circle at 50% 30%, rgba(97, 175, 239, 0.15) 0%, rgba(30, 34, 39, 0) 70%);
+  }
+  
+  .text-gradient {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-atom-blue via-atom-purple to-atom-cyan;
+  }
+  
+  .snap-container {
+    @apply h-screen overflow-y-scroll snap-y snap-mandatory scroll-smooth;
+  }
+  
+  .section {
+    @apply h-screen w-full snap-start flex items-center justify-center relative overflow-hidden px-4 sm:px-8 md:px-16;
+  }
+  
+  .btn-primary {
+    @apply px-8 py-3 rounded-full bg-white text-atom-darker font-bold hover:bg-gray-200 transition-colors duration-300;
+  }
+  
+  .btn-secondary {
+    @apply px-8 py-3 rounded-full glass text-white font-medium hover:bg-white/10 transition-colors duration-300;
+  }
+}
