@@ -1,7 +1,7 @@
 {
-  "name": "sangtaeahn",
-  "version": "1.0.0",
-  "description": "",
+  "name": "ahnsv.github.io",
+  "version": "0.0.1",
+  "description": "Sangtae Ahn Portfolio",
   "main": "index.js",
   "directories": {
     "doc": "docs"
@@ -11,9 +11,13 @@
     "build": "vite build",
     "preview": "vite preview"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "portfolio",
+    "sangtae-ahn",
+    "ahnsv"
+  ],
+  "author": "Sangtae Ahn",
+  "license": "MIT",
   "type": "commonjs",
   "devDependencies": {
     "autoprefixer": "^10.4.22",
